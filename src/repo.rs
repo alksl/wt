@@ -48,7 +48,18 @@ impl Repo {
             Err(e) if e.is_not_found() => return Ok(None),
             Err(e) => return Err(anyhow!("Could not open the git repository: {e}")),
         };
-        Ok(Some(Self {
+        Ok(Some(Self::new(repo)))
+    }
+
+    /// The repository whose main checkout is `path`, whatever `GIT_DIR` says.
+    pub fn open(path: &Path) -> Result<Self> {
+        let repo = gix::open(path)
+            .with_context(|| format!("Could not open the git repository {}", path.display()))?;
+        Ok(Self::new(repo))
+    }
+
+    fn new(repo: gix::Repository) -> Self {
+        Self {
             repo,
             main: OnceCell::new(),
             main_worktree: OnceCell::new(),
@@ -57,7 +68,7 @@ impl Repo {
             worktrees: OnceCell::new(),
             local_branches: OnceCell::new(),
             origin_branches: OnceCell::new(),
-        }))
+        }
     }
 
     /// All worktrees, main first, in the order `git worktree list` prints them.
@@ -147,7 +158,26 @@ impl Repo {
         self.ref_exists(&format!("refs/remotes/{remote}/{branch}"))
     }
 
+    /// Whether `wt switch <name>` stays in this repository: `name` is the default branch, a
+    /// worktree's, a local or an origin branch, or its worktree directory exists.
+    pub fn resolves(&self, name: &str) -> Result<bool> {
+        Ok(self.is_main(name)?
+            || self.worktree_for_branch(name)?.is_some()
+            || self.local_branch_exists(name)?
+            || self.remote_branch_exists("origin", name)?
+            || self.worktree_path_for(name)?.is_dir())
+    }
+
+    /// Whether `branch` is reached in the main checkout.
+    pub fn is_main(&self, branch: &str) -> Result<bool> {
+        Ok([self.default_branch()?, self.main_branch()?].contains(&Some(branch)))
+    }
+
+    /// `false` for a name git doesn't allow, like a folder's `anton/`.
     fn ref_exists(&self, name: &str) -> Result<bool> {
+        if gix::refs::FullName::try_from(name).is_err() {
+            return Ok(false);
+        }
         let found = self
             .repo
             .try_find_reference(name)

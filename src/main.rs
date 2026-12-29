@@ -25,18 +25,19 @@ enum Command {
     ///
     /// A local or origin branch without a worktree gets one first.
     ///
-    /// Outside any repository, the first argument is a project: a directory under one of the
-    /// `projects` roots in ~/.wt.toml (default ~/code). Alone it prints the project's main
-    /// checkout; with a branch it switches to that branch inside the project.
+    /// A name that is no branch here is a project: a clone under one of the `projects` roots in
+    /// ~/.wt.toml (default ~/code), named by its path below the root or by the last part alone.
+    /// It prints the project's main checkout. With two arguments the first is always a project
+    /// and the second a branch to switch to inside it.
     #[command(visible_alias = "sw")]
     Switch {
         /// Also create a branch that exists nowhere yet, from HEAD
         #[arg(short, long)]
         create: bool,
-        /// A branch, or outside a repository a project
+        /// A branch, or a project
         #[arg(value_name = "BRANCH|PROJECT")]
         target: String,
-        /// Outside a repository, the branch to switch to in the project
+        /// The branch to switch to in the project
         branch: Option<String>,
     },
     /// Remove the worktree checked out on a branch
@@ -63,6 +64,9 @@ enum Command {
     #[command(hide = true)]
     Complete {
         subcommand: String,
+        /// What is typed so far of the word to complete
+        #[arg(long, allow_hyphen_values = true)]
+        word: Option<String>,
         /// The words already typed after the subcommand
         args: Vec<String>,
     },
@@ -82,7 +86,11 @@ fn main() -> ExitCode {
         Command::List => cmd::list::run(),
         Command::Prune => cmd::prune::run(),
         Command::Init { shell } => cmd::init::run(shell),
-        Command::Complete { subcommand, args } => cmd::complete::run(&subcommand, &args),
+        Command::Complete {
+            subcommand,
+            word,
+            args,
+        } => cmd::complete::run(&subcommand, &args, word.as_deref()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

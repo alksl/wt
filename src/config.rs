@@ -1,38 +1,71 @@
-//! `~/.wt.toml`. Only `wt sw` outside a repository reads it, so nothing else pays for it.
+//! `~/.wt.toml`. Loaded only by what needs it, so that a broken file can't stop switching to an
+//! existing worktree.
 
 use std::io;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
+use glob::{MatchOptions, Pattern};
 use serde::Deserialize;
 
 pub struct Config {
-    /// Directories whose subdirectories are projects, in the order they are searched.
+    /// The roots projects are searched for under, in order.
     pub projects: Vec<PathBuf>,
+    exclude: Vec<Pattern>,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 struct File {
     projects: Option<Vec<String>>,
+    #[serde(default)]
+    exclude: Vec<String>,
 }
 
 impl Config {
     pub fn load() -> Result<Self> {
-        let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
+        let home = std::env::home_dir().context("Could not find the home directory")?;
         let path = home.join(".wt.toml");
-        let roots = match std::fs::read_to_string(&path) {
-            Ok(text) => {
-                toml::from_str::<File>(&text)
-                    .with_context(|| format!("Could not read {}", path.display()))?
-                    .projects
-            }
-            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+        let file = match std::fs::read_to_string(&path) {
+            Ok(text) => toml::from_str::<File>(&text)
+                .with_context(|| format!("Could not read {}", path.display()))?,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => File::default(),
             Err(e) => return Err(e).with_context(|| format!("Could not read {}", path.display())),
         };
-        let roots = roots.unwrap_or_else(|| vec!["~/code".to_owned()]);
+
+        let roots = file.projects.unwrap_or_else(|| vec!["~/code".to_owned()]);
+        let exclude = file
+            .exclude
+            .iter()
+            .map(|glob| {
+                Pattern::new(glob)
+                    .with_context(|| format!("Invalid exclude '{glob}' in {}", path.display()))
+            })
+            .collect::<Result<_>>()?;
         Ok(Self {
             projects: roots.iter().map(|root| expand(&home, root)).collect(),
+            exclude,
         })
+    }
+
+    /// Whether `exclude` matches `name`, a whole path below a root. Only `**` matches a `/`.
+    pub fn excludes(&self, name: &str) -> bool {
+        let options = MatchOptions {
+            require_literal_separator: true,
+            ..MatchOptions::new()
+        };
+        self.exclude
+            .iter()
+            .any(|glob| glob.matches_with(name, options))
+    }
+
+    /// The roots as text, for an error about a name none of them has.
+    pub fn roots(&self) -> String {
+        let roots: Vec<_> = self
+            .projects
+            .iter()
+            .map(|root| root.display().to_string())
+            .collect();
+        roots.join(", ")
     }
 }
 

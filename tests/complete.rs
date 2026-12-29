@@ -96,7 +96,7 @@ fn switch_outside_a_repo_offers_the_projects() {
     let out = repo.wt(&repo.root, &["complete", "switch"]);
 
     assert_ok(&out);
-    assert_eq!(stdout(&out), "notes\nproj\n");
+    assert_eq!(stdout(&out), "proj\n");
 }
 
 #[test]
@@ -111,7 +111,7 @@ fn switch_after_a_project_offers_its_branches_main_first() {
 }
 
 #[test]
-fn switch_offers_nothing_after_a_project_without_git_or_inside_a_repo_after_a_branch() {
+fn switch_offers_nothing_after_a_plain_directory_or_inside_a_repo_after_a_branch() {
     let repo = projects();
 
     for (dir, word) in [(&repo.root, "notes"), (&repo.main, "feat")] {
@@ -120,6 +120,127 @@ fn switch_offers_nothing_after_a_project_without_git_or_inside_a_repo_after_a_br
         assert_ok(&out);
         assert_eq!(stdout(&out), "", "complete switch {word}");
     }
+}
+
+/// `projects()` plus the clones `anton/loom`, `anton/wt` and `bob/anton-notes`.
+fn projects_in_folders() -> TestRepo {
+    let repo = projects();
+    for rel in ["anton/loom", "anton/wt", "bob/anton-notes"] {
+        repo.clone_at(rel);
+    }
+    repo
+}
+
+const BRANCHES: &str = "main\nfeat\nlocal-only\tlocal\n";
+
+#[test]
+fn switch_offers_projects_after_the_branches_inside_a_repo() {
+    let repo = projects_in_folders();
+
+    let out = repo.wt(&repo.main, &["complete", "switch"]);
+
+    assert_ok(&out);
+    let projects = "anton/loom\tproject\nanton/wt\tproject\nbob/anton-notes\tproject\n\
+                    proj\tproject\n";
+    assert_eq!(stdout(&out), format!("{BRANCHES}{projects}"));
+}
+
+#[test]
+fn switch_leaves_out_a_project_a_branch_hides() {
+    let repo = projects();
+    repo.clone_at("feat");
+
+    let out = repo.wt(&repo.main, &["complete", "switch"]);
+
+    assert_ok(&out);
+    assert_eq!(stdout(&out), format!("{BRANCHES}proj\tproject\n"));
+}
+
+#[test]
+fn switch_offers_only_a_typed_folders_projects() {
+    let repo = projects_in_folders();
+
+    for word in ["--word=anton", "--word=anton/"] {
+        let outside = repo.wt(&repo.root, &["complete", "switch", word]);
+        let inside = repo.wt(&repo.main, &["complete", "switch", word]);
+
+        assert_ok(&outside);
+        assert_eq!(stdout(&outside), "anton/loom\nanton/wt\n", "{word}");
+        assert_ok(&inside);
+        assert_eq!(
+            stdout(&inside),
+            "anton/loom\tproject\nanton/wt\tproject\n",
+            "{word}"
+        );
+    }
+}
+
+#[test]
+fn switch_offers_everything_for_a_word_that_is_no_folder_of_projects() {
+    let repo = projects_in_folders();
+
+    for word in [
+        "--word=",
+        "--word=notes",
+        "--word=notes/",
+        "--word=anton/lo",
+        "--word=proj",
+    ] {
+        for dir in [&repo.root, &repo.main] {
+            let out = repo.wt(dir, &["complete", "switch", word]);
+
+            assert_ok(&out);
+            assert_eq!(
+                stdout(&out),
+                stdout(&repo.wt(dir, &["complete", "switch"])),
+                "{word}"
+            );
+        }
+    }
+}
+
+#[test]
+fn switch_offers_everything_for_a_folder_that_is_also_a_branch() {
+    let repo = projects_in_folders();
+    repo.git(&repo.main, &["branch", "anton"]);
+
+    let out = repo.wt(&repo.main, &["complete", "switch", "--word=anton"]);
+
+    assert_ok(&out);
+    assert_eq!(
+        stdout(&out),
+        stdout(&repo.wt(&repo.main, &["complete", "switch"]))
+    );
+}
+
+#[test]
+fn switch_after_a_project_offers_its_branches_inside_a_repo_too() {
+    let repo = projects_in_folders();
+    repo.git(&repo.root.join("anton/loom"), &["branch", "weave"]);
+
+    for args in [
+        &["complete", "switch", "anton/loom"][..],
+        &["complete", "switch", "--word=we", "loom"],
+    ] {
+        let out = repo.wt(&repo.main, args);
+
+        assert_ok(&out);
+        assert_eq!(stdout(&out), "main\nweave\tlocal\n", "{args:?}");
+    }
+}
+
+#[test]
+fn a_word_naming_a_branch_and_a_project_is_the_branch_when_picked_and_the_project_when_typed() {
+    let repo = projects();
+    repo.clone_at("feat");
+
+    let picked = repo.wt(&repo.main, &["complete", "switch", "feat"]);
+    let typed = repo.wt(&repo.main, &["complete", "switch", "--word=", "feat"]);
+
+    assert_ok(&picked);
+    assert_eq!(stdout(&picked), "");
+    assert_ok(&typed);
+    assert_eq!(stdout(&typed), "main\n");
 }
 
 #[test]

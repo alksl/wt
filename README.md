@@ -45,7 +45,8 @@ completion for `wt switch`. Only zsh is supported.
 ```sh
 wt switch login         # cd into login's worktree (alias: wt sw)
 wt switch -c spike      # a branch that doesn't exist yet: create it from HEAD, then cd
-wt switch proj login    # from outside any repo: login's worktree in the project proj
+wt switch proj          # cd into another project
+wt switch proj login    # login's worktree in the project proj
 wt new login            # create the worktree without switching to it
 wt exec login -- make   # run a command in login's worktree, staying where you are
 wt list                 # the same output as git worktree list
@@ -56,26 +57,40 @@ wt prune                # remove every worktree whose branch is merged
 `wt switch main`, or whatever your default branch is called, always takes you back to the main
 checkout.
 
-### From outside a repo
+### Switching between projects
 
-Outside any repository, in `~` or in `~/code` itself, `wt switch` takes a project first. A project
-is a directory directly under one of the roots listed in `~/.wt.toml`:
-
-```toml
-projects = ["~/code", "~/work"]
-```
-
-Without the file the only root is `~/code`. When two roots hold the same name, the first one wins.
+`wt switch` also takes a project, from anywhere. A project is a clone at any depth under `~/code`,
+named by its path below it. The last part alone will do when only one project has it:
 
 ```sh
-wt sw proj              # cd into proj's main checkout
-wt sw proj login        # cd into login's worktree, creating it as wt sw login would
-wt sw -c proj spike     # create spike in proj, then cd
+wt sw anton/loom        # cd into the main checkout of ~/code/anton/loom
+wt sw loom              # the same
+wt sw loom login        # cd into login's worktree there, creating it as wt sw login would
+wt sw -c loom spike     # create spike there, then cd
 ```
 
-`wt sw **<TAB>` there offers the projects, then the picked project's branches; Esc in that second
-list keeps the main checkout. A plain `wt sw <TAB>` completes the same names without fzf. Every
-other command still needs to run inside a repository.
+Inside a repo a branch wins over a project of the same name. With two names the first is always the
+project.
+
+`wt sw **<TAB>` offers the projects, after the branches when you are in a repo, and then the picked
+project's branches; Esc in that second list keeps the main checkout. After a folder, as in
+`wt sw anton**<TAB>`, it offers only the projects in `~/code/anton`. A plain `wt sw <TAB>` completes
+the same names without fzf.
+
+### Configuration
+
+`~/.wt.toml` is optional. These are its keys, with their defaults unless noted:
+
+```toml
+projects = ["~/code"]                    # the roots to search for projects
+exclude = ["tutorials", "*/scratch"]     # globs to leave out of the search; default none
+```
+
+When two roots hold the same name, the first one wins. An `exclude` glob must match the whole path
+below the root. `*` stops at a `/` and `**` does not, so `**/scratch` matches at any depth.
+
+The search stops at each clone and skips linked worktrees, bare repos and hidden directories. It
+follows a symlink to a clone, but not one to a folder of clones.
 
 ### Reviewing someone else's branch
 

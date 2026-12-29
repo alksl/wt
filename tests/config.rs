@@ -1,4 +1,4 @@
-//! `~/.wt.toml`, as `wt sw <project>` sees it from outside any repository.
+//! `~/.wt.toml`: how it is read, and which commands a broken one stops.
 
 mod common;
 
@@ -7,8 +7,7 @@ use common::{TestRepo, assert_ok, assert_stderr_contains, stdout};
 #[test]
 fn without_a_file_projects_live_in_code() {
     let repo = TestRepo::new();
-    let project = repo.root.join("code/x");
-    std::fs::create_dir_all(&project).unwrap();
+    let project = repo.clone_at("code/x");
 
     let out = repo.wt(&repo.root, &["sw", "x"]);
 
@@ -19,8 +18,7 @@ fn without_a_file_projects_live_in_code() {
 #[test]
 fn a_leading_tilde_is_home() {
     let repo = TestRepo::new();
-    let project = repo.root.join("work/y");
-    std::fs::create_dir_all(&project).unwrap();
+    let project = repo.clone_at("work/y");
     repo.config("projects = [\"~/work\"]\n");
 
     let out = repo.wt(&repo.root, &["sw", "y"]);
@@ -32,8 +30,7 @@ fn a_leading_tilde_is_home() {
 #[test]
 fn a_root_that_does_not_exist_is_skipped() {
     let repo = TestRepo::new();
-    let project = repo.root.join("work/y");
-    std::fs::create_dir_all(&project).unwrap();
+    let project = repo.clone_at("work/y");
     repo.config("projects = [\"~/missing\", \"~/work\"]\n");
 
     let out = repo.wt(&repo.root, &["sw", "y"]);
@@ -52,4 +49,43 @@ fn a_malformed_file_fails_naming_it() {
     assert!(!out.status.success(), "a malformed config was accepted");
     assert_eq!(stdout(&out), "");
     assert_stderr_contains(&out, &repo.root.join(".wt.toml").display().to_string());
+}
+
+#[test]
+fn an_invalid_exclude_glob_fails_naming_it() {
+    let repo = TestRepo::new();
+    repo.config("exclude = [\"a[\"]\n");
+
+    let out = repo.wt(&repo.root, &["sw", "proj"]);
+
+    assert!(!out.status.success(), "an invalid glob was accepted");
+    assert_stderr_contains(&out, ".wt.toml");
+    assert_stderr_contains(&out, "a[");
+}
+
+#[test]
+fn a_broken_file_does_not_stop_switching_to_or_completing_a_branch() {
+    let repo = TestRepo::new();
+    let feat = repo.add_worktree("feat");
+    repo.config("projects = [\n");
+
+    let switched = repo.wt(&repo.main, &["sw", "feat"]);
+    let completed = repo.wt(&repo.main, &["complete", "switch", "--word="]);
+
+    assert_ok(&switched);
+    assert_eq!(stdout(&switched), format!("{}\n", feat.display()));
+    assert_ok(&completed);
+    assert_eq!(stdout(&completed), "main\nfeat\n");
+}
+
+#[test]
+fn a_broken_file_stops_a_project_lookup_inside_a_repo() {
+    let repo = TestRepo::new();
+    repo.config("projects = [\n");
+
+    let out = repo.wt(&repo.main, &["sw", "nope"]);
+
+    assert!(!out.status.success());
+    assert_eq!(stdout(&out), "");
+    assert_stderr_contains(&out, ".wt.toml");
 }

@@ -85,6 +85,15 @@ impl TestRepo {
         ));
     }
 
+    /// Another repository at `<tmp>/<rel>`, on branch `main` with one commit.
+    pub fn clone_at(&self, rel: &str) -> PathBuf {
+        let path = self.root.join(rel);
+        std::fs::create_dir_all(&path).unwrap();
+        self.git(&path, &["init", "--quiet", "--initial-branch=main"]);
+        self.commit(&path, "initial");
+        path
+    }
+
     /// Writes `contents` to `rel` under `dir`, creating parent directories.
     pub fn write(&self, dir: &Path, rel: &str, contents: &str) {
         let path = dir.join(rel);

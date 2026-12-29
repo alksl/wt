@@ -338,3 +338,103 @@ fn tab_completes_branches_inside_a_repo() {
 
     assert_eq!(tab_complete(&repo, &repo.main, "wt sw ''"), "main\nfeat\n");
 }
+
+/// `TestRepo::new()` with the branches `main` and `feat`, and beside it the clones `anton/loom`,
+/// `anton/wt` and `bob/anton-notes`.
+fn folders() -> TestRepo {
+    let repo = TestRepo::new();
+    repo.add_worktree("feat");
+    for rel in ["anton/loom", "anton/wt", "bob/anton-notes"] {
+        repo.clone_at(rel);
+    }
+    repo.projects_here();
+    repo
+}
+
+const OUTSIDE: &str = "anton/loom\nanton/wt\nbob/anton-notes\nproj\n";
+
+/// What is offered inside `proj`, each project's mark set off by `sep`.
+fn inside(sep: char) -> String {
+    let projects = OUTSIDE.replace('\n', &format!("{sep}project\n"));
+    format!("main\nfeat\n{projects}")
+}
+
+#[test]
+fn fzf_offers_only_a_typed_folders_projects_then_the_picked_ones_branches() {
+    let repo = folders();
+
+    for prefix in ["anton", "anton/"] {
+        assert_eq!(
+            complete_picking_first(&repo, &repo.root, prefix, "wt sw "),
+            format!(
+                "query={prefix}\nanton/loom\nanton/wt\n\
+                 query=\nmain\nlbuf=wt sw anton/loom main \n"
+            )
+        );
+        assert_eq!(
+            complete_picking_first(&repo, &repo.main, prefix, "wt sw "),
+            format!(
+                "query={prefix}\nanton/loom\tproject\nanton/wt\tproject\n\
+                 query=\nmain\nlbuf=wt sw anton/loom main \n"
+            )
+        );
+    }
+}
+
+#[test]
+fn fzf_offers_everything_for_part_of_a_projects_name() {
+    let repo = folders();
+
+    assert_eq!(
+        complete_picking_first(&repo, &repo.root, "anton/lo", "wt sw "),
+        format!("query=anton/lo\n{OUTSIDE}query=\nmain\nlbuf=wt sw anton/loom main \n")
+    );
+    assert_eq!(
+        complete_picking_first(&repo, &repo.main, "anton/lo", "wt sw "),
+        format!("query=anton/lo\n{}lbuf=wt sw main \n", inside('\t'))
+    );
+}
+
+#[test]
+fn fzf_does_not_chain_after_a_branch_that_shares_a_projects_name() {
+    let repo = folders();
+    repo.clone_at("main");
+
+    assert_eq!(
+        complete_picking_first(&repo, &repo.main, "", "wt sw "),
+        format!("query=\n{}lbuf=wt sw main \n", inside('\t'))
+    );
+}
+
+#[test]
+fn fzf_offers_a_typed_projects_branches_inside_a_repo() {
+    let repo = folders();
+    repo.git(&repo.root.join("anton/loom"), &["branch", "weave"]);
+
+    assert_eq!(
+        complete_picking_first(&repo, &repo.main, "we", "wt sw anton/loom "),
+        "query=we\nmain\nweave\tlocal\nlbuf=wt sw anton/loom main \n"
+    );
+}
+
+#[test]
+fn tab_completes_folders_and_partial_project_names() {
+    let repo = folders();
+
+    for word in ["anton", "anton/"] {
+        let words = format!("wt sw {word}");
+        assert_eq!(
+            tab_complete(&repo, &repo.root, &words),
+            "anton/loom\nanton/wt\n"
+        );
+        assert_eq!(
+            tab_complete(&repo, &repo.main, &words),
+            "anton/loom:project\nanton/wt:project\n"
+        );
+    }
+    assert_eq!(tab_complete(&repo, &repo.root, "wt sw anton/lo"), OUTSIDE);
+    assert_eq!(
+        tab_complete(&repo, &repo.main, "wt sw anton/lo"),
+        inside(':')
+    );
+}

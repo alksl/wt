@@ -35,7 +35,7 @@ fn worktree(branch: Option<&str>) -> Result<PathBuf> {
         return repo.current_worktree();
     };
 
-    let path = if [repo.default_branch()?, repo.main_branch()?].contains(&Some(branch)) {
+    let path = if repo.is_main(branch)? {
         Some(repo.main_worktree()?)
     } else {
         repo.worktree_for_branch(branch)?
