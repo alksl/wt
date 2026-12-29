@@ -67,6 +67,9 @@ enum Command {
     /// List worktrees
     List,
     /// Remove worktrees whose branch is merged into the default branch
+    ///
+    /// Outside any repository, in a `projects` root from ~/.wt.toml or a folder below one, prunes
+    /// every project below the current directory.
     Prune {
         #[command(flatten)]
         flags: BranchFlags,

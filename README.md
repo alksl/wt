@@ -137,6 +137,10 @@ and its own worktree is never removed. A branch that was created and never commi
 merged, so it is kept, with a warning. Removal goes through `git worktree remove` without `--force`:
 a worktree with uncommitted or untracked changes is left alone, and `prune` exits non-zero.
 
+Outside a repo, in `~/code` or a folder below it, `wt prune` does this in every project under the
+current directory. Projects with nothing to prune are left out of the output. One that fails is
+reported, the rest still run, and `prune` exits non-zero.
+
 ### Deleting branches
 
 `wt rm` and `wt prune` keep the branch unless you pass `--branch` or set `delete_branch`;

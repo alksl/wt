@@ -43,6 +43,8 @@ variant. Each command lives in its own file under `src/cmd/`.
   creates a worktree. A broken one stops these before they change anything, except that completing
   branches and switching to an existing worktree must still work, so don't load it earlier than
   needed.
+- `wt prune` outside a repository prunes every project below the current directory, and fails when
+  that is in no `projects` root.
 - Hooks (`src/hooks.rs`) get `WT_PATH`, `WT_BRANCH`, `WT_MAIN` and `WT_HOOK`, which the user's
   scripts rely on. They come only from `~/.wt.toml`: reading them from a repository would let a
   clone run code. Their stdout goes to stderr, or `wt switch` would cd to it.

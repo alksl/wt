@@ -59,6 +59,28 @@ pub fn find(config: &Config, name: &str) -> Result<Option<Project>> {
     Ok(None)
 }
 
+/// Every project below the directory `dir`, sorted by name. `None` when `dir` is in no root.
+pub fn below(config: &Config, dir: &Path) -> Result<Option<Vec<Project>>> {
+    let dir = real_path(dir);
+    let mut in_a_root = false;
+    let mut projects = Vec::new();
+    for root in &config.projects {
+        let Ok(folder) = dir.strip_prefix(real_path(root)) else {
+            continue;
+        };
+        in_a_root = true;
+        let all = search(config, root)?;
+        if folder.as_os_str().is_empty() {
+            projects.extend(all);
+        } else {
+            let inside = in_folder(&all, &folder.to_string_lossy());
+            projects.extend(inside.into_iter().cloned());
+        }
+    }
+    projects.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(in_a_root.then_some(projects))
+}
+
 /// The projects below `folder`, which may end in a `/`.
 pub fn in_folder<'a>(projects: &'a [Project], folder: &str) -> Vec<&'a Project> {
     let prefix = format!("{}/", folder.trim_end_matches('/'));
@@ -66,6 +88,11 @@ pub fn in_folder<'a>(projects: &'a [Project], folder: &str) -> Vec<&'a Project> 
         .iter()
         .filter(|p| p.name.starts_with(&prefix))
         .collect()
+}
+
+/// `path` without symlinks, or as it is when it can't be resolved.
+fn real_path(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
 }
 
 fn names(projects: &[&Project]) -> String {
