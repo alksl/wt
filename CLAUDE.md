@@ -25,7 +25,7 @@ make release                                           # the user's: tags, signs
 Reads go through `gix`, so shell completion and `prune`'s per-worktree checks don't pay for a git
 process per question. Anything that changes the repository shells out to the `git` binary, so hooks,
 user config and git's own refusal to remove a dirty or locked worktree keep applying. Don't move a
-mutation into `gix`, and never pass `--force` to `git worktree remove`.
+mutation into `gix`, and never pass `--force` to `git worktree remove` except for `wt rm --force`.
 
 The CLI is clap derive in `src/main.rs`; each subcommand's help text is the `///` comment on its
 variant. Each command lives in its own file under `src/cmd/`.

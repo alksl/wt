@@ -51,6 +51,7 @@ wt new login            # create the worktree without switching to it
 wt exec login -- make   # run a command in login's worktree, staying where you are
 wt list                 # the same output as git worktree list
 wt remove login         # remove login's worktree (alias: wt rm); the branch stays
+wt rm --force login     # the same, even if it is locked or has uncommitted changes
 wt prune                # remove every worktree whose branch is merged
 ```
 

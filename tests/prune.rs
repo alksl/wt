@@ -155,3 +155,13 @@ fn never_removes_the_worktree_holding_the_default_branch() {
     assert_ok(&out);
     assert!(default.exists());
 }
+
+#[test]
+fn has_no_force() {
+    let repo = TestRepo::new();
+
+    let out = repo.wt(&repo.main, &["prune", "--force"]);
+
+    assert!(!out.status.success());
+    assert_stderr_contains(&out, "unexpected argument '--force'");
+}

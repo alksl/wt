@@ -28,7 +28,7 @@ pub fn run() -> Result<()> {
             log::warn(&format!(
                 "Keeping worktree with no commits of its own: {path} (branch: {branch})"
             ));
-        } else if git::worktree_remove(main, &wt.path).is_ok() {
+        } else if git::worktree_remove(main, &wt.path, false).is_ok() {
             log::info(&format!(
                 "Removed merged worktree: {path} (branch: {branch})"
             ));

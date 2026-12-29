@@ -50,8 +50,10 @@ pub fn worktree_add(dir: &Path, path: &Path, branch: &str) -> Result<()> {
     run(git(dir).args(["worktree", "add"]).arg(path).arg(branch))
 }
 
-/// Without `--force`, so git refuses to remove a dirty or locked worktree. `main` is the main
-/// checkout, since wt may have been started in the worktree at `path`.
-pub fn worktree_remove(main: &Path, path: &Path) -> Result<()> {
-    run(git(main).args(["worktree", "remove"]).arg(path))
+/// Without `force`, git refuses to remove a dirty or locked worktree. `main` is the main checkout,
+/// since wt may have been started in the worktree at `path`.
+pub fn worktree_remove(main: &Path, path: &Path, force: bool) -> Result<()> {
+    // git takes one `--force` for a dirty worktree and two for a locked one.
+    let force: &[&str] = if force { &["--force", "--force"] } else { &[] };
+    run(git(main).args(["worktree", "remove"]).args(force).arg(path))
 }

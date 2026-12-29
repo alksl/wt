@@ -42,7 +42,12 @@ enum Command {
     },
     /// Remove the worktree checked out on a branch
     #[command(visible_alias = "rm")]
-    Remove { branch: String },
+    Remove {
+        /// Remove it even with uncommitted changes or locked
+        #[arg(long)]
+        force: bool,
+        branch: String,
+    },
     /// Execute a command at a worktree's root without leaving the current directory
     ///
     /// Without a branch, runs at the root of the worktree you are in. Exits with the command's
@@ -81,7 +86,7 @@ fn main() -> ExitCode {
             target,
             branch,
         } => cmd::switch::run(&target, branch.as_deref(), create),
-        Command::Remove { branch } => cmd::remove::run(&branch),
+        Command::Remove { force, branch } => cmd::remove::run(&branch, force),
         Command::Exec { branch, command } => cmd::exec::run(branch.as_deref(), &command),
         Command::List => cmd::list::run(),
         Command::Prune => cmd::prune::run(),
