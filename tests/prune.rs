@@ -165,3 +165,16 @@ fn has_no_force() {
     assert!(!out.status.success());
     assert_stderr_contains(&out, "unexpected argument '--force'");
 }
+
+#[test]
+fn a_tag_named_like_the_default_branch_does_not_stand_in_for_it() {
+    let repo = TestRepo::new();
+    let feat = repo.add_worktree("feat");
+    repo.commit(&feat, "work");
+    repo.git(&repo.main, &["tag", "main", "feat"]);
+
+    let out = repo.wt(&repo.main, &["prune"]);
+
+    assert_ok(&out);
+    assert!(feat.exists(), "unmerged work was removed");
+}

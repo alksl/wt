@@ -109,8 +109,9 @@ its own, so completion stays instant and works offline.
 
 ### What prune removes
 
-`prune` removes a linked worktree when its branch is merged into the default branch and has commits
-of its own. The default branch is `origin/HEAD`'s target, or whatever the main checkout has on it,
+`prune` removes a linked worktree when its branch is merged into your local default branch and has
+commits of its own. It never fetches, so update that branch first to have merges on GitHub count.
+The default branch is `origin/HEAD`'s target, or whatever the main checkout has on it,
 and its own worktree is never removed. A branch that was created and never committed to counts as
 merged, so it is kept, with a warning. Removal goes through `git worktree remove` without `--force`:
 a worktree with uncommitted or untracked changes is left alone, and `prune` exits non-zero.

@@ -233,23 +233,24 @@ impl Repo {
         Ok(branch.as_deref())
     }
 
-    /// Whether local `branch` is reachable from `target`, like `git merge-base --is-ancestor`.
+    /// Whether local `branch` is reachable from local `target`, like `git merge-base
+    /// --is-ancestor`. Both are full names, so that a tag called `main` can't stand in for it.
     pub fn is_ancestor(&self, branch: &str, target: &str) -> Result<bool> {
-        let branch_id = self
-            .repo
-            .rev_parse_single(format!("refs/heads/{branch}").as_str())
-            .with_context(|| format!("Could not resolve branch '{branch}'"))?
-            .detach();
-        let target_id = self
-            .repo
-            .rev_parse_single(target)
-            .with_context(|| format!("Could not resolve '{target}'"))?
-            .detach();
+        let branch_id = self.branch_tip(branch)?;
+        let target_id = self.branch_tip(target)?;
         let bases = self
             .repo
             .merge_bases_many(branch_id, &[target_id])
             .with_context(|| format!("Could not find a merge base of '{branch}' and '{target}'"))?;
         Ok(bases.iter().any(|base| *base == branch_id))
+    }
+
+    fn branch_tip(&self, branch: &str) -> Result<gix::ObjectId> {
+        let id = self
+            .repo
+            .rev_parse_single(format!("refs/heads/{branch}").as_str())
+            .with_context(|| format!("Could not resolve branch '{branch}'"))?;
+        Ok(id.detach())
     }
 
     /// Whether `branch` moved after it was created: its reflog has more than one entry, as counted
