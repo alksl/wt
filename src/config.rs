@@ -14,6 +14,16 @@ pub struct Config {
     exclude: Vec<Pattern>,
     /// Whether removing a worktree deletes its branch when no flag says.
     pub delete_branch: bool,
+    pub hooks: Hooks,
+}
+
+/// Shell commands, in the order they run.
+#[derive(Default, Deserialize)]
+pub struct Hooks {
+    #[serde(default)]
+    pub post_create: Vec<String>,
+    #[serde(default)]
+    pub post_remove: Vec<String>,
 }
 
 #[derive(Default, Deserialize)]
@@ -23,6 +33,8 @@ struct File {
     exclude: Vec<String>,
     #[serde(default)]
     delete_branch: bool,
+    #[serde(default)]
+    hooks: Hooks,
 }
 
 impl Config {
@@ -49,6 +61,7 @@ impl Config {
             projects: roots.iter().map(|root| expand(&home, root)).collect(),
             exclude,
             delete_branch: file.delete_branch,
+            hooks: file.hooks,
         })
     }
 

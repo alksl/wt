@@ -1,9 +1,12 @@
-//! What `wt rm` and `wt prune` share: whether to delete a removed worktree's branch, and doing so.
+//! What `wt rm` and `wt prune` share: whether to delete a removed worktree's branch,
+//! and what happens after the removal.
+
+use std::path::Path;
 
 use anyhow::{Context, Result};
 use clap::Args;
 
-use crate::{config::Config, git, log, repo::Repo};
+use crate::{config::Config, git, hooks, log, repo::Repo};
 
 #[derive(Args)]
 pub struct BranchFlags {
@@ -39,15 +42,20 @@ pub fn fate(repo: &Repo, branch: &str, delete: bool) -> Result<Fate> {
     })
 }
 
-/// What follows once the worktree of `branch` is gone.
-pub fn finish(repo: &Repo, branch: &str, fate: Fate) -> Result<()> {
+/// What follows once the worktree of `branch` at `path` is gone. The hooks run last, and also when
+/// git refuses to delete the branch, which is the error returned.
+pub fn finish(repo: &Repo, config: &Config, path: &Path, branch: &str, fate: Fate) -> Result<()> {
+    let mut deleted = Ok(());
     match fate {
         Fate::Kept => {}
         Fate::Protected => log::warn(&format!(
             "Keeping branch '{branch}': it is, or may be, the default branch"
         )),
-        Fate::Deleted => git::branch_delete(repo.main_worktree()?, branch)
-            .with_context(|| format!("Could not delete branch '{branch}'"))?,
+        Fate::Deleted => {
+            deleted = git::branch_delete(repo.main_worktree()?, branch)
+                .with_context(|| format!("Could not delete branch '{branch}'"));
+        }
     }
-    Ok(())
+    hooks::post_remove(config, repo, path, branch)?;
+    deleted
 }

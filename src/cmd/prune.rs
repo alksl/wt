@@ -51,7 +51,7 @@ pub fn run(flags: &BranchFlags) -> Result<()> {
 
     let mut merged = Vec::new();
     let read = read_merged(&repo, default_branch, flags.deletes(&config), &mut merged);
-    let refused = remove(&repo, &merged)?;
+    let refused = remove(&repo, &config, &merged)?;
     read?;
     if !merged.iter().any(|m| m.has_own_commits) {
         log::info("No merged worktrees found");
@@ -84,7 +84,7 @@ fn read_merged<'a>(
 }
 
 /// Removes the worktrees with commits of their own, and what their `fate` says of the branches.
-fn remove(repo: &Repo, merged: &[Merged]) -> Result<Refused> {
+fn remove(repo: &Repo, config: &Config, merged: &[Merged]) -> Result<Refused> {
     let main = repo.main_worktree()?;
     let mut refused = Refused::default();
     for m in merged {
@@ -97,7 +97,7 @@ fn remove(repo: &Repo, merged: &[Merged]) -> Result<Refused> {
             log::info(&format!(
                 "Removed merged worktree: {path} (branch: {branch})"
             ));
-            if let Err(e) = removal::finish(repo, branch, m.fate) {
+            if let Err(e) = removal::finish(repo, config, &m.worktree.path, branch, m.fate) {
                 log::error(&format!("{e:#}"));
                 refused.branches += 1;
             }

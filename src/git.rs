@@ -14,7 +14,7 @@ const REPO_ENV: [&str; 4] = [
 ];
 
 /// `program`, run in `dir` and on the repository there, whatever wt itself was started from.
-fn command_in(program: &str, dir: &Path) -> Command {
+pub fn command_in(program: &str, dir: &Path) -> Command {
     let mut cmd = Command::new(program);
     cmd.current_dir(dir);
     for var in REPO_ENV {

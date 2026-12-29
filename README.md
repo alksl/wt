@@ -87,6 +87,10 @@ the same names without fzf.
 projects = ["~/code"]                    # the roots to search for projects
 exclude = ["tutorials", "*/scratch"]     # globs to leave out of the search; default none
 delete_branch = false                    # whether wt rm and wt prune delete the branch too
+
+[hooks]                                  # shell commands, run in order; default none
+post_create = ["direnv allow $WT_PATH"]
+post_remove = ["echo removed $WT_BRANCH"]
 ```
 
 When two roots hold the same name, the first one wins. An `exclude` glob must match the whole path
@@ -94,6 +98,21 @@ below the root. `*` stops at a `/` and `**` does not, so `**/scratch` matches at
 
 The search stops at each clone and skips linked worktrees, bare repos and hidden directories. It
 follows a symlink to a clone, but not one to a folder of clones.
+
+### Hooks
+
+`post_create` runs after `wt new` or `wt switch` creates a worktree, and `post_remove` after `wt rm`
+or `wt prune` removes one, once per worktree and after any branch deletion. Each command runs with
+`sh -c` from the main checkout, and `wt` waits for it. It gets:
+
+- `WT_PATH`: the worktree's path, which no longer exists in `post_remove`
+- `WT_BRANCH`: its branch
+- `WT_MAIN`: the main checkout's path
+- `WT_HOOK`: `post_create` or `post_remove`
+
+A failing hook gives a warning; the rest still run and `wt`'s exit status doesn't change. Output
+goes to stderr. Hooks are only read from `~/.wt.toml`, never from a repository, so a clone can't run
+code on your machine.
 
 ### Reviewing someone else's branch
 

@@ -39,9 +39,13 @@ variant. Each command lives in its own file under `src/cmd/`.
   a project: `wt switch <project> [branch]` prints the project's main checkout, or with a branch
   does what `wt switch <branch>` does inside it. `wt switch -c <name>` inside a repository always
   means a branch there.
-- `~/.wt.toml` is read by project lookups, `wt complete switch`, `wt rm` and `wt prune`. A broken
-  one stops these before they change anything, except that completing branches and switching to an
-  existing worktree must still work, so don't load it earlier than needed.
+- `~/.wt.toml` is read by project lookups, `wt complete switch`, `wt rm`, `wt prune` and whatever
+  creates a worktree. A broken one stops these before they change anything, except that completing
+  branches and switching to an existing worktree must still work, so don't load it earlier than
+  needed.
+- Hooks (`src/hooks.rs`) get `WT_PATH`, `WT_BRANCH`, `WT_MAIN` and `WT_HOOK`, which the user's
+  scripts rely on. They come only from `~/.wt.toml`: reading them from a repository would let a
+  clone run code. Their stdout goes to stderr, or `wt switch` would cd to it.
 - `wt complete switch|new|remove|exec` (hidden) prints one branch per line for the fzf completion.
   `remove` lists the linked worktrees' branches. `new`, which also serves `wt sw -c`, lists the
   branches with no worktree, each followed by a tab and `local` or `origin` (origin only when

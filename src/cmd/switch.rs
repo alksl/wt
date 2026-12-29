@@ -41,7 +41,7 @@ fn switch(repo: &Repo, branch: &str, create: bool) -> Result<()> {
     // A branch that exists but isn't checked out anywhere, like a colleague's on origin, gets its
     // worktree on first switch; only a branch that exists nowhere needs `--create`.
     if create || (!resolves_to_main && needs_worktree(repo, branch)?) {
-        cmd::new::create(repo, branch)?;
+        cmd::new::create(repo, &Config::load()?, branch)?;
     }
 
     let path = if resolves_to_main {

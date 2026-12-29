@@ -1,13 +1,13 @@
 use anyhow::{Result, bail};
 
-use crate::{git, log, repo::Repo};
+use crate::{config::Config, git, hooks, log, repo::Repo};
 
 pub fn run(branch: &str) -> Result<()> {
-    create(&Repo::discover()?, branch)
+    create(&Repo::discover()?, &Config::load()?, branch)
 }
 
 /// `run` against an already discovered repository, for `switch --create`.
-pub fn create(repo: &Repo, branch: &str) -> Result<()> {
+pub fn create(repo: &Repo, config: &Config, branch: &str) -> Result<()> {
     if let Some(existing) = repo.worktree_for_branch(branch)? {
         bail!(
             "A worktree for branch '{branch}' already exists at: {}",
@@ -36,5 +36,5 @@ pub fn create(repo: &Repo, branch: &str) -> Result<()> {
     log::info(&format!("Creating worktree at {}", path.display()));
     git::worktree_add(&here, &path, branch)?;
     log::info(&format!("Done: {}", path.display()));
-    Ok(())
+    hooks::post_create(config, repo, &path, branch)
 }

@@ -1,6 +1,7 @@
 mod cmd;
 mod config;
 mod git;
+mod hooks;
 mod log;
 mod projects;
 mod removal;

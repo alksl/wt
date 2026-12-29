@@ -106,3 +106,24 @@ fn a_broken_file_stops_a_removal_and_a_prune_before_anything_changes() {
         assert!(feat.exists(), "{args:?} removed the worktree");
     }
 }
+
+#[test]
+fn a_broken_file_stops_whatever_would_create_a_worktree() {
+    let repo = TestRepo::new();
+    repo.git(&repo.main, &["branch", "existing"]);
+    repo.config("[hooks]\npost_create = 'not a list'\n");
+
+    for args in [
+        &["new", "fresh"][..],
+        &["sw", "-c", "fresh"],
+        &["sw", "existing"],
+    ] {
+        let out = repo.wt(&repo.main, args);
+
+        assert!(!out.status.success(), "{args:?} succeeded");
+        assert_eq!(stdout(&out), "");
+        assert_stderr_contains(&out, ".wt.toml");
+    }
+    assert!(!repo.sibling("existing").exists());
+    assert_eq!(repo.git(&repo.main, &["branch", "--list", "fresh"]), "");
+}

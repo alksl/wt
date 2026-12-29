@@ -20,7 +20,7 @@ pub fn run(branch: &str, force: bool, flags: &BranchFlags) -> Result<()> {
 
     git::worktree_remove(repo.main_worktree()?, path, force)?;
     log::info(&format!("Removed worktree: {}", path.display()));
-    removal::finish(&repo, branch, fate)
+    removal::finish(&repo, &config, path, branch, fate)
 }
 
 /// Fails for a branch that isn't merged into the default branch unless `force`, and for any branch
