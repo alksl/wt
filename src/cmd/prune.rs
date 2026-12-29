@@ -9,6 +9,7 @@ pub fn run() -> Result<()> {
     let default_branch = repo
         .default_branch()?
         .context("Could not determine default branch")?;
+    let main = repo.main_worktree()?;
     log::info(&format!("Using default branch: {default_branch}"));
 
     let mut pruned = 0;
@@ -27,7 +28,7 @@ pub fn run() -> Result<()> {
             log::warn(&format!(
                 "Keeping worktree with no commits of its own: {path} (branch: {branch})"
             ));
-        } else if git::worktree_remove(&wt.path).is_ok() {
+        } else if git::worktree_remove(main, &wt.path).is_ok() {
             log::info(&format!(
                 "Removed merged worktree: {path} (branch: {branch})"
             ));

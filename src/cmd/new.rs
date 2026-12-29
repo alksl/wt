@@ -20,20 +20,21 @@ pub fn create(repo: &Repo, branch: &str) -> Result<()> {
         bail!("Target directory already exists: {}", path.display());
     }
 
+    let here = repo.current_worktree()?;
     if repo.local_branch_exists(branch)? {
         log::info(&format!("Using existing branch '{branch}'"));
     } else if repo.remote_branch_exists("origin", branch)? {
         log::info(&format!(
             "Creating local branch '{branch}' tracking origin/{branch}"
         ));
-        git::branch_create(branch, Some(&format!("origin/{branch}")))?;
+        git::branch_create(&here, branch, Some(&format!("origin/{branch}")))?;
     } else {
         log::info(&format!("Creating branch '{branch}' from HEAD"));
-        git::branch_create(branch, None)?;
+        git::branch_create(&here, branch, None)?;
     }
 
     log::info(&format!("Creating worktree at {}", path.display()));
-    git::worktree_add(&path, branch)?;
+    git::worktree_add(&here, &path, branch)?;
     log::info(&format!("Done: {}", path.display()));
     Ok(())
 }
