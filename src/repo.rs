@@ -185,11 +185,6 @@ impl Repo {
         Ok(found.is_some())
     }
 
-    /// Whether `wt` is checked out on the default branch; see `default_branch`.
-    pub fn is_default(&self, wt: &Worktree) -> Result<bool> {
-        Ok(wt.branch.is_some() && wt.branch.as_deref() == self.default_branch()?)
-    }
-
     /// The worktree that has `branch` checked out, if any.
     pub fn worktree_for_branch(&self, branch: &str) -> Result<Option<&Path>> {
         Ok(self

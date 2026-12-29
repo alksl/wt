@@ -1,5 +1,7 @@
 mod common;
 
+use std::path::PathBuf;
+
 use common::{TestRepo, assert_ok, assert_stderr_contains, stderr};
 
 #[test]
@@ -177,4 +179,33 @@ fn a_tag_named_like_the_default_branch_does_not_stand_in_for_it() {
 
     assert_ok(&out);
     assert!(feat.exists(), "unmerged work was removed");
+}
+
+/// Adds a worktree on `branch` with a commit that `main` then gets.
+fn add_merged(repo: &TestRepo, branch: &str) -> PathBuf {
+    let path = repo.add_worktree(branch);
+    repo.commit(&path, branch);
+    repo.git(&repo.main, &["merge", "--quiet", "--ff-only", branch]);
+    path
+}
+
+#[test]
+fn a_branch_without_commits_fails_after_the_worktrees_before_it() {
+    let repo = TestRepo::new();
+    let merged = add_merged(&repo, "a");
+    let unborn = repo.sibling("z");
+    let unborn_arg = unborn.to_str().unwrap();
+    repo.git(
+        &repo.main,
+        &[
+            "worktree", "add", "--quiet", "--orphan", "-b", "z", unborn_arg,
+        ],
+    );
+
+    let out = repo.wt(&repo.main, &["prune"]);
+
+    assert!(!out.status.success());
+    assert!(!merged.exists());
+    assert!(unborn.exists());
+    assert_stderr_contains(&out, "Could not resolve branch 'z'");
 }
