@@ -189,6 +189,84 @@ fn add_merged(repo: &TestRepo, branch: &str) -> PathBuf {
     path
 }
 
+fn branches(repo: &TestRepo) -> String {
+    repo.git(
+        &repo.main,
+        &["for-each-ref", "--format=%(refname:short)", "refs/heads"],
+    )
+}
+
+#[test]
+fn keeps_branches_by_default() {
+    let repo = TestRepo::new();
+    add_merged(&repo, "feat");
+
+    assert_ok(&repo.wt(&repo.main, &["prune"]));
+
+    assert_eq!(branches(&repo), "feat\nmain");
+}
+
+#[test]
+fn branch_deletes_only_the_branches_of_the_worktrees_it_removes() {
+    let repo = TestRepo::new();
+    add_merged(&repo, "merged");
+    repo.add_worktree("fresh");
+    let unmerged = repo.add_worktree("unmerged");
+    repo.commit(&unmerged, "work");
+    repo.git(&repo.main, &["branch", "no-worktree"]);
+    let dirty = add_merged(&repo, "dirty");
+    std::fs::write(dirty.join("scratch"), "").unwrap();
+
+    let out = repo.wt(&repo.main, &["prune", "--branch"]);
+
+    assert!(!out.status.success(), "dirty was removed");
+    assert_eq!(branches(&repo), "dirty\nfresh\nmain\nno-worktree\nunmerged");
+}
+
+#[test]
+fn branch_works_from_inside_a_worktree_it_removes() {
+    let repo = TestRepo::new();
+    let first = add_merged(&repo, "a");
+    let second = add_merged(&repo, "b");
+
+    let out = repo.wt(&first, &["prune", "--branch"]);
+
+    assert_ok(&out);
+    assert!(!first.exists() && !second.exists());
+    assert_eq!(branches(&repo), "main");
+}
+
+#[test]
+fn delete_branch_in_the_config_decides_without_a_flag() {
+    let repo = TestRepo::new();
+    repo.config("delete_branch = true\n");
+    add_merged(&repo, "one");
+
+    assert_ok(&repo.wt(&repo.main, &["prune", "--keep-branch"]));
+    assert_eq!(branches(&repo), "main\none");
+
+    add_merged(&repo, "two");
+    assert_ok(&repo.wt(&repo.main, &["prune"]));
+    assert_eq!(branches(&repo), "main\none");
+}
+
+#[test]
+fn a_branch_git_will_not_delete_fails_after_the_rest() {
+    let repo = TestRepo::new();
+    let first = add_merged(&repo, "a");
+    let second = add_merged(&repo, "b");
+    // A lock left behind makes git fail to delete the branch.
+    std::fs::write(repo.main.join(".git/refs/heads/a.lock"), "").unwrap();
+
+    let out = repo.wt(&repo.main, &["prune", "--branch"]);
+
+    assert!(!out.status.success());
+    assert!(!first.exists() && !second.exists());
+    assert_eq!(branches(&repo), "a\nmain");
+    assert_stderr_contains(&out, "Could not delete branch 'a'");
+    assert_stderr_contains(&out, "1 branch(es) could not be deleted");
+}
+
 #[test]
 fn a_branch_without_commits_fails_after_the_worktrees_before_it() {
     let repo = TestRepo::new();
@@ -208,4 +286,34 @@ fn a_branch_without_commits_fails_after_the_worktrees_before_it() {
     assert!(!merged.exists());
     assert!(unborn.exists());
     assert_stderr_contains(&out, "Could not resolve branch 'z'");
+}
+
+#[test]
+fn branch_keeps_main_and_master_without_an_origin_head() {
+    let repo = TestRepo::new();
+    repo.git(&repo.main, &["checkout", "--quiet", "-b", "feat"]);
+    let master = add_merged(&repo, "master");
+    let other = add_merged(&repo, "other");
+    let main = repo.sibling("main");
+    repo.git(
+        &repo.main,
+        &["worktree", "add", "--quiet", main.to_str().unwrap(), "main"],
+    );
+    repo.commit(&main, "work");
+    repo.git(
+        &repo.main,
+        &["merge", "--quiet", "--no-ff", "-m", "merge", "main"],
+    );
+
+    let out = repo.wt(&repo.main, &["prune", "--branch"]);
+
+    assert_ok(&out);
+    assert!(!main.exists() && !master.exists() && !other.exists());
+    assert_eq!(branches(&repo), "feat\nmain\nmaster");
+    for branch in ["main", "master"] {
+        assert_stderr_contains(
+            &out,
+            &format!("Keeping branch '{branch}': it is, or may be, the default branch"),
+        );
+    }
 }

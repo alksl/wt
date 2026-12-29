@@ -39,9 +39,9 @@ variant. Each command lives in its own file under `src/cmd/`.
   a project: `wt switch <project> [branch]` prints the project's main checkout, or with a branch
   does what `wt switch <branch>` does inside it. `wt switch -c <name>` inside a repository always
   means a branch there.
-- Only a project lookup and `wt complete switch` read `~/.wt.toml`. Switching to an existing
-  worktree and completing branches must work when that file is broken, so don't load it earlier than
-  needed.
+- `~/.wt.toml` is read by project lookups, `wt complete switch`, `wt rm` and `wt prune`. A broken
+  one stops these before they change anything, except that completing branches and switching to an
+  existing worktree must still work, so don't load it earlier than needed.
 - `wt complete switch|new|remove|exec` (hidden) prints one branch per line for the fzf completion.
   `remove` lists the linked worktrees' branches. `new`, which also serves `wt sw -c`, lists the
   branches with no worktree, each followed by a tab and `local` or `origin` (origin only when
@@ -57,6 +57,7 @@ variant. Each command lives in its own file under `src/cmd/`.
   Shells opened before an upgrade use this form for everything, so keep it working.
 - The zsh function and fzf completion come from `wt init zsh` (`src/cmd/init.zsh`), which the
   user's zshrc `eval`s.
+- nvim calls `wt rm <branch>` without flags, so what that does by default is a contract too.
 - nvim's `utils/worktree/git.lua` strips the `<repo>-` prefix off a worktree directory to get the
   name `wt switch` takes, so the naming scheme is load-bearing.
 

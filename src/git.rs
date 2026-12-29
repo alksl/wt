@@ -46,6 +46,12 @@ pub fn branch_create(dir: &Path, branch: &str, start_point: Option<&str>) -> Res
     run(git(dir).arg("branch").arg(branch).args(start_point))
 }
 
+/// Forced, because git's own check compares with the upstream or HEAD, not the default branch. git
+/// still refuses a branch that is checked out.
+pub fn branch_delete(main: &Path, branch: &str) -> Result<()> {
+    run(git(main).args(["branch", "-D", "--", branch]))
+}
+
 pub fn worktree_add(dir: &Path, path: &Path, branch: &str) -> Result<()> {
     run(git(dir).args(["worktree", "add"]).arg(path).arg(branch))
 }

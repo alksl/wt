@@ -1,7 +1,9 @@
-use anyhow::{Context, Result, bail};
+use anyhow::{Result, bail};
 
 use crate::{
+    config::Config,
     git, log,
+    removal::{self, BranchFlags, Fate},
     repo::{Repo, Worktree},
 };
 
@@ -12,30 +14,49 @@ struct Merged<'a> {
     /// A branch never advanced past its starting commit is trivially reachable, so this is what
     /// separates merged work from an untouched workspace, which is kept.
     has_own_commits: bool,
+    fate: Fate,
 }
 
-pub fn run() -> Result<()> {
+/// What git refused to do, which becomes prune's exit status so a caller chaining onto it stops.
+#[derive(Default)]
+struct Refused {
+    worktrees: usize,
+    branches: usize,
+}
+
+impl Refused {
+    fn into_result(self) -> Result<()> {
+        let mut refused = Vec::new();
+        if self.worktrees > 0 {
+            refused.push(format!(
+                "{} worktree(s) could not be removed",
+                self.worktrees
+            ));
+        }
+        if self.branches > 0 {
+            refused.push(format!("{} branch(es) could not be deleted", self.branches));
+        }
+        if !refused.is_empty() {
+            bail!("{}", refused.join(", "));
+        }
+        Ok(())
+    }
+}
+
+pub fn run(flags: &BranchFlags) -> Result<()> {
     let repo = Repo::discover()?;
-    let default_branch = default_branch(&repo)?;
+    let config = Config::load()?;
+    let default_branch = repo.require_default_branch()?;
     log::info(&format!("Using default branch: {default_branch}"));
 
     let mut merged = Vec::new();
-    let read = read_merged(&repo, default_branch, &mut merged);
-    let failed = remove(&repo, &merged)?;
+    let read = read_merged(&repo, default_branch, flags.deletes(&config), &mut merged);
+    let refused = remove(&repo, &merged)?;
     read?;
     if !merged.iter().any(|m| m.has_own_commits) {
         log::info("No merged worktrees found");
     }
-    // A refused removal is prune's exit status, so a caller chaining onto it stops here.
-    if failed > 0 {
-        bail!("{failed} worktree(s) could not be removed");
-    }
-    Ok(())
-}
-
-fn default_branch(repo: &Repo) -> Result<&str> {
-    repo.default_branch()?
-        .context("Could not determine default branch")
+    refused.into_result()
 }
 
 /// Fills `merged` with all `remove` needs to know, before anything is removed. It stops at a branch
@@ -43,6 +64,7 @@ fn default_branch(repo: &Repo) -> Result<&str> {
 fn read_merged<'a>(
     repo: &'a Repo,
     default_branch: &str,
+    delete_branches: bool,
     merged: &mut Vec<Merged<'a>>,
 ) -> Result<()> {
     for worktree in repo.worktrees()?.iter().filter(|w| !w.is_main) {
@@ -54,16 +76,17 @@ fn read_merged<'a>(
                 worktree,
                 branch,
                 has_own_commits: repo.branch_has_own_commits(branch)?,
+                fate: removal::fate(repo, branch, delete_branches)?,
             });
         }
     }
     Ok(())
 }
 
-/// Removes the worktrees with commits of their own and returns how many git refused to.
-fn remove(repo: &Repo, merged: &[Merged]) -> Result<usize> {
+/// Removes the worktrees with commits of their own, and what their `fate` says of the branches.
+fn remove(repo: &Repo, merged: &[Merged]) -> Result<Refused> {
     let main = repo.main_worktree()?;
-    let mut failed = 0;
+    let mut refused = Refused::default();
     for m in merged {
         let (path, branch) = (m.worktree.path.display(), m.branch);
         if !m.has_own_commits {
@@ -74,12 +97,16 @@ fn remove(repo: &Repo, merged: &[Merged]) -> Result<usize> {
             log::info(&format!(
                 "Removed merged worktree: {path} (branch: {branch})"
             ));
+            if let Err(e) = removal::finish(repo, branch, m.fate) {
+                log::error(&format!("{e:#}"));
+                refused.branches += 1;
+            }
         } else {
             log::error(&format!(
                 "Could not remove worktree: {path} (branch: {branch})"
             ));
-            failed += 1;
+            refused.worktrees += 1;
         }
     }
-    Ok(failed)
+    Ok(refused)
 }

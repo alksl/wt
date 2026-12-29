@@ -52,7 +52,8 @@ wt exec login -- make   # run a command in login's worktree, staying where you a
 wt list                 # the same output as git worktree list
 wt remove login         # remove login's worktree (alias: wt rm); the branch stays
 wt rm --force login     # the same, even if it is locked or has uncommitted changes
-wt prune                # remove every worktree whose branch is merged
+wt rm --branch login    # remove the worktree and the local branch
+wt prune                # remove every worktree whose branch is merged; takes --branch too
 ```
 
 `wt switch main`, or whatever your default branch is called, always takes you back to the main
@@ -85,6 +86,7 @@ the same names without fzf.
 ```toml
 projects = ["~/code"]                    # the roots to search for projects
 exclude = ["tutorials", "*/scratch"]     # globs to leave out of the search; default none
+delete_branch = false                    # whether wt rm and wt prune delete the branch too
 ```
 
 When two roots hold the same name, the first one wins. An `exclude` glob must match the whole path
@@ -115,6 +117,20 @@ The default branch is `origin/HEAD`'s target, or whatever the main checkout has 
 and its own worktree is never removed. A branch that was created and never committed to counts as
 merged, so it is kept, with a warning. Removal goes through `git worktree remove` without `--force`:
 a worktree with uncommitted or untracked changes is left alone, and `prune` exits non-zero.
+
+### Deleting branches
+
+`wt rm` and `wt prune` keep the branch unless you pass `--branch` or set `delete_branch`;
+`--keep-branch` overrides the setting. Only the local branch is deleted, never origin's, and never
+the default branch. Without an `origin/HEAD` to say which that is, a branch called `main` or
+`master` is always kept too.
+
+`wt rm` removes nothing when the branch it would delete isn't merged into your local default
+branch. A squash-merged branch counts as unmerged, and so does one merged on GitHub until you update
+your local `main`.
+
+With `--branch` or `delete_branch`, `wt rm --force` also deletes unmerged commits. To discard only
+uncommitted files, use `wt rm --force --keep-branch`.
 
 ## Development
 

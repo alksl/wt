@@ -12,6 +12,8 @@ pub struct Config {
     /// The roots projects are searched for under, in order.
     pub projects: Vec<PathBuf>,
     exclude: Vec<Pattern>,
+    /// Whether removing a worktree deletes its branch when no flag says.
+    pub delete_branch: bool,
 }
 
 #[derive(Default, Deserialize)]
@@ -19,6 +21,8 @@ struct File {
     projects: Option<Vec<String>>,
     #[serde(default)]
     exclude: Vec<String>,
+    #[serde(default)]
+    delete_branch: bool,
 }
 
 impl Config {
@@ -44,6 +48,7 @@ impl Config {
         Ok(Self {
             projects: roots.iter().map(|root| expand(&home, root)).collect(),
             exclude,
+            delete_branch: file.delete_branch,
         })
     }
 

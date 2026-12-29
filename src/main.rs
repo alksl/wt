@@ -3,12 +3,14 @@ mod config;
 mod git;
 mod log;
 mod projects;
+mod removal;
 mod repo;
 
 use std::ffi::OsString;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use removal::BranchFlags;
 
 #[derive(Parser)]
 #[command(version, about = "Manage sibling git worktrees named <repo>-<branch>")]
@@ -46,6 +48,8 @@ enum Command {
         /// Remove it even with uncommitted changes or locked
         #[arg(long)]
         force: bool,
+        #[command(flatten)]
+        flags: BranchFlags,
         branch: String,
     },
     /// Execute a command at a worktree's root without leaving the current directory
@@ -62,7 +66,10 @@ enum Command {
     /// List worktrees
     List,
     /// Remove worktrees whose branch is merged into the default branch
-    Prune,
+    Prune {
+        #[command(flatten)]
+        flags: BranchFlags,
+    },
     /// Print shell integration to eval from your rc file: eval "$(wt init zsh)"
     Init { shell: cmd::init::Shell },
     /// Print candidates for shell completion
@@ -86,10 +93,14 @@ fn main() -> ExitCode {
             target,
             branch,
         } => cmd::switch::run(&target, branch.as_deref(), create),
-        Command::Remove { force, branch } => cmd::remove::run(&branch, force),
+        Command::Remove {
+            force,
+            flags,
+            branch,
+        } => cmd::remove::run(&branch, force, &flags),
         Command::Exec { branch, command } => cmd::exec::run(branch.as_deref(), &command),
         Command::List => cmd::list::run(),
-        Command::Prune => cmd::prune::run(),
+        Command::Prune { flags } => cmd::prune::run(&flags),
         Command::Init { shell } => cmd::init::run(shell),
         Command::Complete {
             subcommand,

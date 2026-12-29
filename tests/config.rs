@@ -89,3 +89,20 @@ fn a_broken_file_stops_a_project_lookup_inside_a_repo() {
     assert_eq!(stdout(&out), "");
     assert_stderr_contains(&out, ".wt.toml");
 }
+
+#[test]
+fn a_broken_file_stops_a_removal_and_a_prune_before_anything_changes() {
+    let repo = TestRepo::new();
+    let feat = repo.add_worktree("feat");
+    repo.commit(&feat, "work");
+    repo.git(&repo.main, &["merge", "--quiet", "--ff-only", "feat"]);
+    repo.config("delete_branch = \"maybe\"\n");
+
+    for args in [&["rm", "feat"][..], &["prune"]] {
+        let out = repo.wt(&repo.main, args);
+
+        assert!(!out.status.success(), "{args:?} succeeded");
+        assert_stderr_contains(&out, ".wt.toml");
+        assert!(feat.exists(), "{args:?} removed the worktree");
+    }
+}

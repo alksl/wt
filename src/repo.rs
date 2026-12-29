@@ -209,23 +209,42 @@ impl Repo {
     /// `origin/HEAD`'s target, else the branch checked out in the main worktree, which by
     /// convention stays on the default branch.
     pub fn default_branch(&self) -> Result<Option<&str>> {
-        let branch = try_init(&self.default_branch, || {
-            let origin_head = self
-                .repo
-                .try_find_reference("refs/remotes/origin/HEAD")
-                .context("Could not read refs/remotes/origin/HEAD")?;
-            if let Some(gix::refs::TargetRef::Symbolic(target)) =
-                origin_head.as_ref().map(gix::Reference::target)
-            {
-                let target = target.as_bstr().to_string();
-                let branch = target
-                    .strip_prefix("refs/remotes/origin/")
-                    .unwrap_or(&target);
-                return Ok(Some(branch.to_owned()));
-            }
-            Ok(self.main_branch()?.map(str::to_owned))
+        let branch = try_init(&self.default_branch, || match self.origin_head()? {
+            Some(branch) => Ok(Some(branch)),
+            None => Ok(self.main_branch()?.map(str::to_owned)),
         })?;
         Ok(branch.as_deref())
+    }
+
+    /// Whether `branch` is the default branch or, without an `origin/HEAD` to say which that is,
+    /// has a default branch's usual name: the main checkout may be on another branch for now.
+    pub fn may_be_default(&self, branch: &str) -> Result<bool> {
+        Ok(self.default_branch()? == Some(branch)
+            || (matches!(branch, "main" | "master") && self.origin_head()?.is_none()))
+    }
+
+    /// The branch `origin/HEAD` points at.
+    fn origin_head(&self) -> Result<Option<String>> {
+        let head = self
+            .repo
+            .try_find_reference("refs/remotes/origin/HEAD")
+            .context("Could not read refs/remotes/origin/HEAD")?;
+        let Some(gix::refs::TargetRef::Symbolic(target)) =
+            head.as_ref().map(gix::Reference::target)
+        else {
+            return Ok(None);
+        };
+        let target = target.as_bstr().to_string();
+        let branch = target
+            .strip_prefix("refs/remotes/origin/")
+            .unwrap_or(&target);
+        Ok(Some(branch.to_owned()))
+    }
+
+    /// `default_branch`, for a command that can't do without one.
+    pub fn require_default_branch(&self) -> Result<&str> {
+        self.default_branch()?
+            .context("Could not determine default branch")
     }
 
     /// Whether local `branch` is reachable from local `target`, like `git merge-base
